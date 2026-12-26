@@ -105,17 +105,66 @@ router.put('/', async (req, res) => {
 
     if (!(await assertGoalOwnership(_id, goals_id, res))) return;
 
-    const updateGoals = await Goal.findByIdAndUpdate(
-      goals_id,
-      { goal, targetAmount, currentAmount, endDate, completed },
-      { new: true, runValidators: true }
-    );
-
-    if (!updateGoals) {
+    const existingGoal = await Goal.findById(goals_id);
+    if (!existingGoal) {
       return res.status(404).json({ message: 'Goal not found' });
     }
 
-    res.status(200).json({ message: 'successfully updated', goal: updateGoals });
+    if (goal !== undefined) {
+      if (typeof goal !== 'string' || !goal.trim()) {
+        return res.status(400).json({ message: 'Goal name cannot be empty' });
+      }
+      existingGoal.goal = goal.trim();
+    }
+
+    let nextTarget = Number(existingGoal.targetAmount);
+    if (targetAmount !== undefined) {
+      const parsedTarget = Number(targetAmount);
+      if (!Number.isFinite(parsedTarget) || parsedTarget <= 0) {
+        return res.status(400).json({ message: 'Target amount must be a positive number' });
+      }
+      nextTarget = parsedTarget;
+    }
+
+    let nextCurrent = Number(existingGoal.currentAmount || 0);
+    if (currentAmount !== undefined) {
+      const parsedCurrent =
+        currentAmount === null || currentAmount === '' ? 0 : Number(currentAmount);
+      if (!Number.isFinite(parsedCurrent) || parsedCurrent < 0) {
+        return res.status(400).json({ message: 'Current amount must be a non-negative number' });
+      }
+      nextCurrent = parsedCurrent;
+    }
+
+    if (nextCurrent > nextTarget) {
+      return res.status(400).json({ message: 'Current amount cannot exceed target amount' });
+    }
+
+    existingGoal.targetAmount = nextTarget;
+    existingGoal.currentAmount = nextCurrent;
+
+    if (endDate !== undefined) {
+      if (endDate === null || endDate === '') {
+        existingGoal.endDate = undefined;
+      } else {
+        const parsedDate = new Date(endDate);
+        if (Number.isNaN(parsedDate.getTime())) {
+          return res.status(400).json({ message: 'Invalid end date' });
+        }
+        existingGoal.endDate = parsedDate;
+      }
+    }
+
+    if (completed !== undefined) {
+      if (typeof completed !== 'boolean') {
+        return res.status(400).json({ message: 'Completed must be a boolean' });
+      }
+      existingGoal.completed = completed;
+    }
+
+    await existingGoal.save();
+
+    res.status(200).json({ message: 'successfully updated', goal: existingGoal });
   } catch (e) {
     res.status(400).json({ message: e.message });
   }
