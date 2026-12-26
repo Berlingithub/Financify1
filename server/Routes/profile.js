@@ -65,6 +65,15 @@ router.put('/', async (req, res) => {
     userData.email = normalizedEmail;
     await userData.save();
 
+    if (emailChanging) {
+      await new Promise((resolve, reject) => {
+        req.login(userData, (err) => {
+          if (err) return reject(err);
+          req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve()));
+        });
+      });
+    }
+
     res.json({
       message: 'Profile updated successfully',
       name: userData.name,
