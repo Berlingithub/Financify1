@@ -3,10 +3,23 @@ const { IS_DEPLOYED, allowedOrigins } = require('../config/env');
 const API_HEADER = 'x-requested-with';
 const API_HEADER_VALUE = 'xmlhttprequest';
 
+function normalizeOrigin(urlStr) {
+  if (typeof urlStr !== 'string') return null;
+  try {
+    return new URL(urlStr.trim()).origin;
+  } catch {
+    return null;
+  }
+}
+
+const normalizedAllowedOrigins = allowedOrigins
+  .map((o) => normalizeOrigin(o))
+  .filter(Boolean);
+
 function originAllowed(originOrReferer) {
-  if (!originOrReferer) return false;
-  const value = originOrReferer.trim();
-  return allowedOrigins.some((allowed) => value.startsWith(allowed));
+  const incomingOrigin = normalizeOrigin(originOrReferer);
+  if (!incomingOrigin) return false;
+  return normalizedAllowedOrigins.includes(incomingOrigin);
 }
 
 function isMutation(method) {
