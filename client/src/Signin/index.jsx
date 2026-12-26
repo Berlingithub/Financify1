@@ -22,10 +22,17 @@ import favicon from '../assets/images/favicon.png';
 
 
 
+function getSafeRedirect(candidate) {
+  if (typeof candidate !== 'string') return null;
+  if (!candidate.startsWith('/') || candidate.startsWith('//')) return null;
+  return candidate;
+}
+
 const Signin = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const fromPath = location.state?.from?.pathname;
+  const queryFrom = new URLSearchParams(location.search).get('from');
+  const fromPath = location.state?.from?.pathname || queryFrom;
   const [email, setEmail] = React.useState();
   const [password, setPassword] = React.useState();
   const [loading, setLoading] = React.useState(false);
@@ -49,8 +56,8 @@ const Signin = () => {
       console.log("Signin response:", response); // Log the response
       // Wait a bit to ensure session cookie is set
       const redirect =
-        response.data?.redirectUrl ||
-        fromPath ||
+        getSafeRedirect(response.data?.redirectUrl) ||
+        getSafeRedirect(fromPath) ||
         '/admin/dashboard';
       setTimeout(() => {
         navigate(redirect, { replace: true });
