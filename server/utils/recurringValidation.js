@@ -9,7 +9,7 @@ function validateRecurringInput(body) {
   }
 
   const parsedAmount = Number(amount);
-  if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
+  if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
     errors.push('Amount must be a positive number');
   }
 

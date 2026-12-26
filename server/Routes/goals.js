@@ -39,7 +39,7 @@ router.post('/', async (req, res) => {
     }
 
     const parsedTarget = Number(targetAmount);
-    if (Number.isNaN(parsedTarget) || parsedTarget <= 0) {
+    if (!Number.isFinite(parsedTarget) || parsedTarget <= 0) {
       return res.status(400).json({ message: 'Target amount must be a positive number' });
     }
 
@@ -47,7 +47,7 @@ router.post('/', async (req, res) => {
       currentAmount === undefined || currentAmount === null || currentAmount === ''
         ? 0
         : Number(currentAmount);
-    if (Number.isNaN(parsedCurrent) || parsedCurrent < 0) {
+    if (!Number.isFinite(parsedCurrent) || parsedCurrent < 0) {
       return res.status(400).json({ message: 'Current amount must be a non-negative number' });
     }
     if (parsedCurrent > parsedTarget) {
@@ -180,7 +180,7 @@ router.put('/addamount', async (req, res) => {
     }
 
     const parsedAmount = Number(amountToBeAdded);
-    if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       return res.status(400).json({ message: 'Amount must be a positive number' });
     }
 

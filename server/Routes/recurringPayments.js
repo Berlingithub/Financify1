@@ -116,7 +116,7 @@ router.put('/', async (req, res) => {
     }
     if (amount !== undefined) {
       const parsedAmount = Number(amount);
-      if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
+      if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
         return res.status(400).json({ message: 'Amount must be a positive number' });
       }
       paymentToUpdate.amount = parsedAmount;
