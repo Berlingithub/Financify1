@@ -78,20 +78,27 @@ function mapOpenAiError(status, errBody) {
   err.statusCode = 502;
   err.openAiCode = code;
 
-  if (code === 'insufficient_quota') {
+  if (code === 'insufficient_quota' || code === 'credit_balance_exhausted') {
     err.message =
-      'OpenAI quota exceeded. Add billing at platform.openai.com/account/billing, or the app will use OCR fallback.';
-    err.statusCode = 402;
+      'OpenAI credits are unavailable. Scanning this receipt with local OCR instead.';
+    // The browser can recover with Tesseract immediately. A 503 avoids the
+    // client treating this provider issue as a payment or login failure.
+    err.statusCode = 503;
     err.fallbackRecommended = true;
   } else if (code === 'invalid_api_key') {
     err.message = 'Invalid OpenAI API key. Check OPENAI_API_KEY in your server .env file.';
-    err.statusCode = 401;
+    // This is an upstream provider credential problem, not an application-login
+    // failure. Return a recoverable response so the browser can use OCR instead
+    // of the API client's auth handler redirecting the user to sign in.
+    err.statusCode = 503;
+    err.fallbackRecommended = true;
   } else if (status === 429) {
     err.message = 'OpenAI rate limit reached. Please wait a moment and try again.';
     err.fallbackRecommended = true;
   } else if (status === 401) {
     err.message = 'OpenAI authentication failed. Verify your API key.';
-    err.statusCode = 401;
+    err.statusCode = 503;
+    err.fallbackRecommended = true;
   } else if (openAiError?.message) {
     err.message = openAiError.message;
   }
@@ -161,7 +168,7 @@ Rules:
                 type: 'image_url',
                 image_url: {
                   url: `data:${normalizedMime};base64,${base64}`,
-                  detail: 'low',
+                  detail: 'high',
                 },
               },
             ],
@@ -205,7 +212,14 @@ Rules:
     throw err;
   }
 
-  return normalizeReceiptParse(parsed);
+  try {
+    return normalizeReceiptParse(parsed);
+  } catch (normalizationErr) {
+    // A model response without a usable total can still be handled by the local
+    // OCR parser, which gives the user a second extraction attempt.
+    normalizationErr.fallbackRecommended = true;
+    throw normalizationErr;
+  }
 }
 
 module.exports = { parseReceiptImage, normalizeReceiptParse };
