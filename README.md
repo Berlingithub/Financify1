@@ -304,7 +304,7 @@ Quick Actions:
   • Review subscription renewals 🔄
 ```
 
-## 🏗️ Architecture & Trade-offs
+##  Architecture & Trade-offs
 
 ```text
 Browser (React 17 on Vercel)
