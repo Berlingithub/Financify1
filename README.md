@@ -304,6 +304,34 @@ Quick Actions:
   • Review subscription renewals 🔄
 ```
 
+## 🏗️ Architecture & Trade-offs
+
+```text
+Browser (React 17 on Vercel)
+  ├─ Local OCR: self-hosted Tesseract.js v6 (/tesseract, /tessdata)
+  └─ HTTPS + Credentials + X-Requested-With
+        ▼
+Express 4 API (Render)
+  ├─ Helmet, exact-origin CORS, CSRF origin check, rate limiting
+  ├─ Passport local auth + connect-mongo session store (reuses Mongoose client)
+  ├─ Routes: /auth, /transaction, /goals, /income, /recurring, /overview, /profile, /ai
+  └─ Optional fallback: OpenAI Vision API (gpt-4o-mini, server-side key only)
+        ▼
+MongoDB Atlas (Users, Wallets, Goals, Sessions)
+```
+
+Key design decisions and trade-offs:
+
+- **Session cookies vs. JWTs:** Uses `httpOnly` server-side sessions persisted in MongoDB (`connect-mongo`) instead of JWTs in `localStorage`, giving instant server-side revocation on logout and avoiding client-side token exposure. Because the frontend (Vercel) and API (Render) live on different origins, `server/config/env.js` switches cookies to `Secure` + `SameSite=None` only on deployed HTTPS hosts (keeping `lax` on local HTTP). Mutating requests in production require both an exact `Origin`/`Referer` match (`URL.origin`) and the `X-Requested-With: XMLHttpRequest` header for CSRF protection, and changing a user's email explicitly refreshes the Passport session so they stay logged in.
+- **Local OCR first vs. AI-first receipt scanning:** `Scan.js` runs self-hosted Tesseract.js v6 (`createWorker` with explicit error handling and termination) against local assets under `client/public/tesseract/` and `client/public/tessdata/` first, keeping common scans fast, free, and independent of external CDNs or API quotas. OpenAI Vision (`detail: 'high'`) is called only as a fallback when local OCR fails or cannot extract an amount. Upstream provider auth/quota errors return `503` (not `401`) so the client's auth interceptor never redirects the user to sign in on an AI provider issue.
+- **Embedded `Wallet` subdocuments vs. separate `Transaction` collection:** Transactions and recurring payments are embedded inside each user's `Wallet` document, keeping ownership scoping simple and reads fast for an MVP. The trade-off is MongoDB's 16 MB document ceiling and in-memory pagination/analytics (`walletAnalytics.js`).
+- **Operational & validation resilience:** Startup enforces required env vars (`DATABASE_KEY`, `SESSION_SECRET` when deployed), retries Atlas connections with IPv4-first DNS and DNS-over-HTTPS fallback for restricted local networks, rate-limits auth and AI endpoints, enforces goal ownership checks, validates finite numeric inputs, and normalizes auth emails case-insensitively.
+
+**Planned improvements at larger scale:**
+- Extract `transactions` into a dedicated collection with `{ userId, date }` compound indexes and MongoDB aggregation pipelines (`$match` / `$group`) for monthly analytics and server-side filtering.
+- Execute recurring payments via an idempotent scheduled job keyed by `(recurringPaymentId, billingPeriod)`.
+- Add route-level integration tests (auth, ownership checks, CSRF, receipt validation) in CI alongside a seeded demo account for zero-friction evaluation.
+
 ## 🔒 Security & Privacy
 
 - **Password encryption**: bcrypt hashing
